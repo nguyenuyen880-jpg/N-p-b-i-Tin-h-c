@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nộp bài thực hành TIN HỌC</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f0f6ff;
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      background: #ffffff;
+      max-width: 520px;
+      width: 100%;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; color: #0f172a; }
+    p.desc { margin: 0 0 20px; color: #475569; font-size: 0.95rem; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; color: #1e293b; }
+    input[type="text"], input[type="file"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 1rem;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 10px;
+      display: none;
+      font-size: 0.95rem;
+    }
+    .ok { display: block; background: #dcfce7; color: #166534; }
+    .err { display: block; background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Nộp bài kiểm tra thực hành Tin học</h1>
+    <p class="desc">Điền đầy đủ Họ tên, Lớp và chọn tệp bài làm để gửi lên hệ thống.</p>
+
+    <form id="submitForm">
+      <label for="hoTen">Họ và tên</label>
+      <input id="hoTen" type="text" required placeholder="Ví dụ: Nguyễn Minh Anh" />
+
+      <label for="lop">Lớp</label>
+      <input id="lop" type="text" required placeholder="Ví dụ: 8A1" />
+
+      <label for="fileInput">Tệp bài làm (tối đa 25 MB)</label>
+      <input id="fileInput" type="file" required />
+
+      <button id="submitBtn" type="submit">Nộp bài</button>
+    </form>
+
+    <div id="statusBox" class="status"></div>
+  </div>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVu3hkOJS2nhEzH6UIRYCtPj_upLFhV7W_mV4yT5_eI2aYrMLi_Mwh-8SyMGbYK0AG/exec";
+    const MAX_BYTES = 25 * 1024 * 1024;
+
+    const form = document.getElementById("submitForm");
+    const btn = document.getElementById("submitBtn");
+    const statusBox = document.getElementById("statusBox");
+
+    function showStatus(type, html) {
+      statusBox.className = "status " + type;
+      statusBox.innerHTML = html;
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const hoTen = document.getElementById("hoTen").value.trim();
+      const lop = document.getElementById("lop").value.trim();
+      const file = document.getElementById("fileInput").files[0];
+
+      if (!file) return;
+      if (file.size > MAX_BYTES) {
+        showStatus("err", "Tệp vượt quá giới hạn 25 MB. Hãy nén tệp hoặc kiểm tra lại.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Đang tải bài lên...";
+      statusBox.className = "status";
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64Data = reader.result.split(",")[1];
+        try {
+          const res = await fetch(WEB_APP_URL, {
+            method: "POST",
+            body: JSON.stringify({
+              hoTen,
+              lop,
+              fileName: file.name,
+              mimeType: file.type,
+              base64Data
+            })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            showStatus("ok", `<strong>${data.message}</strong><br>Tệp lưu: ${data.savedName}<br>Thời gian: ${data.time}`);
+            form.reset();
+          } else {
+            showStatus("err", data.message || "Không thể nộp bài.");
+          }
+        } catch (err) {
+          showStatus("err", "Lỗi kết nối khi gửi bài: " + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Nộp bài";
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
